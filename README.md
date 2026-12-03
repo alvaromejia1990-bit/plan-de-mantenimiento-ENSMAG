@@ -22,7 +22,7 @@ Cada vez que se abre la dirección del portal se pide **correo electrónico, con
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| **Rector** (administrador) | Todo el portal. Crea usuarios (uno a uno o carga masiva), cambia roles, activa o desactiva cuentas (menú **Usuarios y roles**). Aprueba y asigna en **Orden de trabajo** y recibe en **Orden de recibo** |
+| **Rector** (administrador) | Todo el portal. Crea usuarios (uno a uno o carga masiva), cambia roles, activa, desactiva o elimina cuentas (menú **Usuarios y roles**). Aprueba y asigna en **Orden de trabajo** y recibe en **Orden de recibo** |
 | **PM_PCO** (comité) | Todo, excepto **Orden de trabajo**, **Orden de recibo** y **Acta de baja de bienes**. Verifica las solicitudes en **Registro consolidado** |
 | **Docente** | **Inicio** (tablero), **Solicitud de mantenimiento** y **Solicitud de optimización** |
 

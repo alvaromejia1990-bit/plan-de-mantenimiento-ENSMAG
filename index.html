@@ -188,6 +188,10 @@ dl.kv dd { margin: 0; }
 @media (max-width: 920px) { .charts { grid-template-columns: 1fr; } .tiles.ocho { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pill.pfc { background: color-mix(in srgb, var(--magenta) 16%, transparent); color: var(--magenta); }
 .pill.area { background: var(--azul-claro); color: var(--azul); }
+.u-acc { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+.u-acc .btn { padding: 6px 10px; font-size: 13px; }
+.btn.sec.btn-del { color: var(--critico, #c0392b); border-color: color-mix(in srgb, var(--critico, #c0392b) 55%, transparent); }
+.btn.sec.btn-del:hover { background: color-mix(in srgb, var(--critico, #c0392b) 8%, #fff); }
 .origen-pfc { border-left: 4px solid var(--magenta); }
 #sesionbar { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: 13px; max-width: 420px; }
 #sesionbar .quien { text-align: right; line-height: 1.3; }
@@ -622,7 +626,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
     <!-- USUARIOS -->
     <section class="view" id="v-usuarios">
       <div class="head"><div><div class="code">Administración · Solo Rector</div><h2>Usuarios y roles</h2>
-        <p class="lead">Los docentes pueden crear su propia cuenta con el botón <b>Registrarse</b> de la pantalla de inicio: verifican su correo institucional con un código y quedan con rol <b>Docente</b>, sin validación adicional. Aquí puede crear las cuentas del comité y de los docentes, cambiar roles y desactivar cuentas. Cada rol ve solo los espacios que le corresponden: <b>Rector</b>, todo el portal; <b>PM_PCO</b> (comité), todo excepto orden de trabajo, orden de recibo y acta de baja; <b>Docente</b>, inicio, solicitud de mantenimiento y solicitud de optimización.</p></div></div>
+        <p class="lead">Los docentes pueden crear su propia cuenta con el botón <b>Registrarse</b> de la pantalla de inicio: verifican su correo institucional con un código y quedan con rol <b>Docente</b>, sin validación adicional. Aquí puede crear las cuentas del comité y de los docentes, cambiar roles, desactivar cuentas o eliminarlas. Cada rol ve solo los espacios que le corresponden: <b>Rector</b>, todo el portal; <b>PM_PCO</b> (comité), todo excepto orden de trabajo, orden de recibo y acta de baja; <b>Docente</b>, inicio, solicitud de mantenimiento y solicitud de optimización.</p></div></div>
       <form class="card" id="f-usuario" novalidate>
         <h3>Crear un usuario</h3>
         <div class="grid">
@@ -1563,7 +1567,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
       <td class="num"><b>${esc(u.usuario)}</b>${u.uid === SES.uid ? ' <span class="hint">(usted)</span>' : ""}</td><td>${esc(u.nombre)}</td><td>${esc(u.cargo)}</td><td>${esc(u.nivel || "—")}${u.origen === "Registro" ? '<br><span class="hint">Se registró</span>' : ""}</td>
       <td><select data-urol="${esc(u.uid)}" aria-label="Rol de ${esc(u.usuario)}" ${u.uid === SES.uid ? "disabled" : ""}>${["Rector", "PM_PCO", "Docente"].map((r) => `<option value="${r}" ${u.rol === r ? "selected" : ""}>${esc(NOMBRE_ROL[r])}</option>`).join("")}</select></td>
       <td>${u.activo ? '<span class="pill p3">Activo</span>' : '<span class="pill p4">Desactivado</span>'}</td>
-      <td style="white-space:nowrap">${u.uid === SES.uid ? "" : `<button class="btn sec" type="button" data-uact="${esc(u.uid)}">${u.activo ? "Desactivar" : "Activar"}</button> `}${SES.soportaRestablecer && u.uid !== SES.uid ? `<button class="btn sec" type="button" data-uclave="${esc(u.uid)}">Restablecer contraseña</button>` : ""}</td></tr>`).join("")
+      <td><div class="u-acc">${u.uid === SES.uid ? "" : `<button class="btn sec" type="button" data-uact="${esc(u.uid)}">${u.activo ? "Desactivar" : "Activar"}</button> `}${SES.soportaRestablecer && u.uid !== SES.uid ? `<button class="btn sec" type="button" data-uclave="${esc(u.uid)}">Restablecer contraseña</button> ` : ""}${u.uid !== SES.uid && SES.usuarios.eliminar ? `<button class="btn sec btn-del" type="button" data-udel="${esc(u.uid)}">Eliminar</button>` : ""}</div></td></tr>`).join("")
       : '<tr><td colspan="7" class="empty">Sin usuarios.</td></tr>';
   }
   const uMsg = (t, ok) => { const m = $("#u-msg"); m.className = "msg " + (ok ? "ok" : "err"); m.textContent = t; };
@@ -1572,7 +1576,15 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
     try { await SES.usuarios.actualizar(s.dataset.urol, { rol: s.value }); uMsg("Rol actualizado.", true); cargarUsuarios(); } catch (er) { uMsg(er.message || "No se pudo cambiar el rol.", false); cargarUsuarios(); }
   });
   $("#t-usuarios").addEventListener("click", async (e) => {
-    const a = e.target.closest("button[data-uact]"), c = e.target.closest("button[data-uclave]");
+    const a = e.target.closest("button[data-uact]"), c = e.target.closest("button[data-uclave]"), x = e.target.closest("button[data-udel]");
+    if (x) {
+      const u = USUARIOS.find((v) => v.uid === x.dataset.udel); if (!u) return;
+      if (!confirm(`¿Eliminar la cuenta de ${u.nombre} (${u.usuario})?\n\nLa persona ya no podrá ingresar y la cuenta se borra de la lista de usuarios. Los formatos que haya diligenciado se conservan.\n\nSi solo quiere impedir el ingreso por un tiempo, use «Desactivar».`)) return;
+      x.disabled = true;
+      try { await SES.usuarios.eliminar(u.uid); uMsg(`Cuenta de ${u.nombre} eliminada.`, true); cargarUsuarios(); }
+      catch (er) { uMsg(er.message || "No se pudo eliminar la cuenta.", false); x.disabled = false; }
+      return;
+    }
     if (a) { const u = USUARIOS.find((x) => x.uid === a.dataset.uact); try { await SES.usuarios.actualizar(u.uid, { activo: !u.activo }); uMsg(u.activo ? "Usuario desactivado: ya no podrá ingresar." : "Usuario activado.", true); cargarUsuarios(); } catch (er) { uMsg(er.message, false); } }
     if (c) { const u = USUARIOS.find((x) => x.uid === c.dataset.uclave); modalClave({ titulo: "Restablecer contraseña de " + u.usuario, pedirActual: false, alGuardar: async (_, n) => { await SES.usuarios.restablecerClave(u.uid, n); uMsg("Contraseña restablecida. Entréguela a " + u.nombre + ".", true); } }); }
   });

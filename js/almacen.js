@@ -286,6 +286,11 @@
             if (uid === id && (cambios.rol && cambios.rol !== "Rector" || cambios.activo === false)) throw errorCon("invalid_argument", "No puede quitarse a sí mismo el rol de Rector ni desactivar su propia cuenta.");
             ["rol", "activo", "nombre", "cargo"].forEach((k) => { if (k in cambios) us[uid][k] = cambios[k]; }); guardarU(us);
           },
+          async eliminar(uid) {
+            if (s.rol !== "Rector") throw errorCon("invalid_argument", "Solo el Rector elimina cuentas.");
+            if (uid === id) throw errorCon("invalid_argument", "No puede eliminar su propia cuenta.");
+            const us = leerU(); if (!us[uid]) throw errorCon("invalid_argument", "El usuario no existe."); delete us[uid]; guardarU(us);
+          },
           async restablecerClave(uid, nueva) {
             if (s.rol !== "Rector") throw errorCon("invalid_argument", "Solo el Rector restablece contraseñas.");
             if (!nueva || nueva.length < 8) throw errorCon("invalid_argument", "La contraseña debe tener al menos 8 caracteres.");
@@ -412,6 +417,7 @@
             await fs.collection("usuarios").doc(uid).update(c).catch((e) => { throw mapaError(e); });
           },
           async restablecerClave() { throw errorCon("invalid_argument", "En Firebase la contraseña de otro usuario se restablece desde la consola de Firebase (Authentication)."); },
+          async eliminar(uid) { if (uid === user.uid) throw errorCon("invalid_argument", "No puede eliminar su propia cuenta."); await fs.collection("usuarios").doc(uid).delete().catch((e) => { throw mapaError(e); }); },
         },
       };
       return s;
@@ -535,6 +541,7 @@
           async crearLote(lista, notificar) { return (await api("usuarios_crear_lote", { lista, notificar: notificar !== false })).resultados; },
           async actualizar(uid, cambios) { await api("usuarios_actualizar", { uid, cambios }); },
           async restablecerClave(uid, clave) { await api("usuarios_restablecer", { uid, clave }); },
+          async eliminar(uid) { await api("usuarios_eliminar", { uid }); },
         },
       };
       return s;

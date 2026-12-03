@@ -70,6 +70,7 @@ function despachar_(p) {
     case "usuarios_crear_lote": soloRector_(yo); return { resultados: (p.lista || []).map(function (d) { try { return Object.assign({ correo: d.usuario, ok: true }, crearYNotificar_(d, p.notificar !== false)); } catch (e) { return { correo: d.usuario, ok: false, mensaje: e.message }; } }) };
     case "usuarios_actualizar": soloRector_(yo); return actualizarUsuario_(yo, p.uid, p.cambios);
     case "usuarios_restablecer": soloRector_(yo); return restablecerClave_(p.uid, p.clave);
+    case "usuarios_eliminar": soloRector_(yo); return eliminarUsuario_(yo, p.uid);
     case "version": return { version: version_() };
     case "leer": return leer_(yo, p.cols || []);
     case "escribir": return escribir_(yo, p.col, p.id, p.datos, p.modo);
@@ -234,6 +235,32 @@ function registroConfirmar_(p) {
   try { enviarRegistroExitoso_(u); } catch (e) { /* la cuenta ya quedó creada */ }
   return nuevaSesion_(u);
 }
+function restablecerClave_(uid, clave) {
+  validarClave_(clave);
+  const fila = filaUsuario_(uid); if (fila < 0) throw fallo_("datos", "El usuario no existe.");
+  const h = hojaUsuarios_(); const sal = h.getRange(fila, CAB_USUARIOS.indexOf("sal") + 1).getValue();
+  h.getRange(fila, CAB_USUARIOS.indexOf("hash") + 1).setValue(hash_(sal + clave));
+  h.getRange(fila, CAB_USUARIOS.indexOf("debeCambiar") + 1).setValue(true);
+  return {};
+}
+function cambiarClave_(yo, p) {
+  if (hash_(yo.sal + p.actual) !== yo.hash) throw fallo_("datos", "La contraseña actual no es correcta.");
+  if (p.actual === p.nueva) throw fallo_("datos", "La nueva contraseña debe ser distinta de la actual.");
+  restablecerClave_(yo.uid, p.nueva);
+  hojaUsuarios_().getRange(filaUsuario_(yo.uid), CAB_USUARIOS.indexOf("debeCambiar") + 1).setValue(false);
+  return {};
+}
+function eliminarUsuario_(yo, uid) {
+  if (uid === yo.uid) throw fallo_("permiso", "No puede eliminar su propia cuenta.");
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const fila = filaUsuario_(uid); if (fila < 0) throw fallo_("datos", "El usuario no existe.");
+    const usuario = hojaUsuarios_().getRange(fila, CAB_USUARIOS.indexOf("usuario") + 1).getValue();
+    hojaUsuarios_().deleteRow(fila); // sus sesiones abiertas dejan de valer de inmediato
+    return { usuario: String(usuario) };
+  } finally { lock.releaseLock(); }
+}
+
 // ---------------------------------------------------------------------------
 // Permisos por rol
 // ---------------------------------------------------------------------------
