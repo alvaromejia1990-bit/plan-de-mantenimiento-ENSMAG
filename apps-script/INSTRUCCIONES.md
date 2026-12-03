@@ -79,8 +79,30 @@ Si se cambia `Code.gs` o `appsscript.json`: pegue el código nuevo, guarde, ejec
 
 - **Bienvenida**: a cada usuario nuevo, con su usuario, contraseña inicial y rol.
 - **Solicitud verificada**: a todos los Rectores activos, cuando el comité verifica una solicitud.
+- **Código de verificación**: a quien se registra desde la pantalla de inicio (6 dígitos, vence en 15 minutos).
+- **Cuenta creada**: a quien termina el registro, con su usuario y el rol Docente.
 - Los correos salen de la cuenta de Google que implementó el script. Límite diario de Gmail: unos **100 destinatarios** con cuenta gratuita y **1.500** con Google Workspace. Para cargas masivas grandes, divídalas en varios días o use una cuenta de Workspace.
 - La constante `URL_PORTAL` al inicio de `Code.gs` debe ser la dirección de su portal en GitHub Pages: de ahí toma el escudo y el botón "Ingresar al portal".
+
+## Registro de cuentas desde la pantalla de inicio
+
+En la pantalla de ingreso aparece el botón **Registrarse**. La persona escribe **nombre(s), apellidos, correo institucional** y elige **Primaria** o **Secundaria**. El portal:
+
+1. Revisa los datos y, si está configurado, que el correo sea del dominio institucional.
+2. Envía un **código de 6 dígitos** a ese correo. Con el código la persona demuestra que la cuenta institucional existe y es suya, y crea su contraseña.
+3. Crea la cuenta **activa con rol Docente** y la persona entra de una vez. No pasa por validación del Rector ni del comité.
+
+El Rector puede cambiar el rol de estas cuentas o desactivarlas en **Usuarios y roles**, donde aparecen con la nota "Se registró".
+
+**Restringir al dominio institucional (recomendado).** Al inicio de `Code.gs` escriba el dominio del correo institucional, sin `@`:
+
+```js
+const DOMINIOS_INSTITUCIONALES = ["sudominio.edu.co"];
+```
+
+Se aceptan también los subdominios (por ejemplo `docentes.sudominio.edu.co`). Si la lista queda vacía se acepta cualquier correo, aunque siempre se verifica con el código. Después de cambiarlo, publique una **nueva versión** de la implementación.
+
+En la hoja `usuarios` se agregan las columnas `nombres`, `apellidos`, `nivel` y `origen` (Registro, si la persona se registró sola, o Rectoría).
 
 ## Recomendaciones
 

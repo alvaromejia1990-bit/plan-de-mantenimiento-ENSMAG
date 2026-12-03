@@ -28,6 +28,10 @@ Cada vez que se abre la dirección del portal se pide **correo electrónico, con
 
 Cada persona puede cambiar su propia contraseña con el botón **Cambiar contraseña** del encabezado. Todo lo que se diligencia en los formularios queda guardado: solicitudes, inspecciones, hojas de vida, órdenes, bajas y solicitudes de optimización.
 
+**Registro de docentes desde la pantalla de inicio**
+
+Quien no tiene cuenta pulsa **Registrarse** en la pantalla de ingreso y escribe **nombre(s), apellidos, correo institucional** y su nivel (**Primaria** o **Secundaria**). El portal envía un **código de verificación** a ese correo; con él la persona confirma que la cuenta institucional es suya, crea su contraseña y entra de inmediato. Estas cuentas quedan siempre con rol **Docente** y no requieren validación del Rector ni del comité. Si hace falta, el Rector puede cambiar el rol o desactivar la cuenta en **Usuarios y roles**. Para aceptar solo correos del dominio institucional, configure `DOMINIOS_INSTITUCIONALES` en `apps-script/Code.gs` (ver `apps-script/INSTRUCCIONES.md`). En modo local el código se muestra en pantalla y no se envían correos.
+
 **Usuarios por correo y carga masiva**
 
 El usuario de acceso es el correo electrónico institucional. En **Usuarios y roles** el Rector puede crear una cuenta individual o pegar una lista (o cargar un CSV) con las columnas `Nombre completo; Correo; Cargo; Rol`. Todas reciben la **contraseña inicial genérica** que se indique, y el portal obliga a cambiarla en el primer ingreso. Con la conexión a Google, cada persona recibe un **correo de bienvenida** con diseño institucional (escudo y colores), su usuario y su contraseña inicial.

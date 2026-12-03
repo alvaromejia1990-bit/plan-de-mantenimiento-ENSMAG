@@ -622,7 +622,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
     <!-- USUARIOS -->
     <section class="view" id="v-usuarios">
       <div class="head"><div><div class="code">Administración · Solo Rector</div><h2>Usuarios y roles</h2>
-        <p class="lead">Cree las cuentas del comité y de los docentes. Cada rol ve solo los espacios que le corresponden: <b>Rector</b>, todo el portal; <b>PM_PCO</b> (comité), todo excepto orden de trabajo, orden de recibo y acta de baja; <b>Docente</b>, inicio, solicitud de mantenimiento y solicitud de optimización.</p></div></div>
+        <p class="lead">Los docentes pueden crear su propia cuenta con el botón <b>Registrarse</b> de la pantalla de inicio: verifican su correo institucional con un código y quedan con rol <b>Docente</b>, sin validación adicional. Aquí puede crear las cuentas del comité y de los docentes, cambiar roles y desactivar cuentas. Cada rol ve solo los espacios que le corresponden: <b>Rector</b>, todo el portal; <b>PM_PCO</b> (comité), todo excepto orden de trabajo, orden de recibo y acta de baja; <b>Docente</b>, inicio, solicitud de mantenimiento y solicitud de optimización.</p></div></div>
       <form class="card" id="f-usuario" novalidate>
         <h3>Crear un usuario</h3>
         <div class="grid">
@@ -656,7 +656,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
         </div>
       </div>
       <div class="card"><h3>Usuarios registrados</h3><p class="msg" id="u-msg" role="status"></p>
-        <div class="tblwrap"><table class="reg" id="t-usuarios"><thead><tr><th>Correo (usuario)</th><th>Nombre</th><th>Cargo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody></tbody></table></div></div>
+        <div class="tblwrap"><table class="reg" id="t-usuarios"><thead><tr><th>Correo (usuario)</th><th>Nombre</th><th>Cargo</th><th>Nivel</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody></tbody></table></div></div>
     </section>
   </main>
 </div>
@@ -1558,13 +1558,13 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
     catch (e) { $("#u-msg").className = "msg err"; $("#u-msg").textContent = "No se pudo cargar la lista de usuarios."; }
   }
   function renderUsuarios() {
-    const tb = $("#t-usuarios tbody");
-    tb.innerHTML = USUARIOS.length ? USUARIOS.sort((a, b) => String(a.usuario).localeCompare(String(b.usuario))).map((u) => `<tr>
-      <td class="num"><b>${esc(u.usuario)}</b>${u.uid === SES.uid ? ' <span class="hint">(usted)</span>' : ""}</td><td>${esc(u.nombre)}</td><td>${esc(u.cargo)}</td>
+    const tb = $("#t-usuarios tbody"); const lista = USUARIOS.slice();
+    tb.innerHTML = lista.length ? lista.sort((a, b) => String(a.usuario).localeCompare(String(b.usuario))).map((u) => `<tr>
+      <td class="num"><b>${esc(u.usuario)}</b>${u.uid === SES.uid ? ' <span class="hint">(usted)</span>' : ""}</td><td>${esc(u.nombre)}</td><td>${esc(u.cargo)}</td><td>${esc(u.nivel || "—")}${u.origen === "Registro" ? '<br><span class="hint">Se registró</span>' : ""}</td>
       <td><select data-urol="${esc(u.uid)}" aria-label="Rol de ${esc(u.usuario)}" ${u.uid === SES.uid ? "disabled" : ""}>${["Rector", "PM_PCO", "Docente"].map((r) => `<option value="${r}" ${u.rol === r ? "selected" : ""}>${esc(NOMBRE_ROL[r])}</option>`).join("")}</select></td>
       <td>${u.activo ? '<span class="pill p3">Activo</span>' : '<span class="pill p4">Desactivado</span>'}</td>
       <td style="white-space:nowrap">${u.uid === SES.uid ? "" : `<button class="btn sec" type="button" data-uact="${esc(u.uid)}">${u.activo ? "Desactivar" : "Activar"}</button> `}${SES.soportaRestablecer && u.uid !== SES.uid ? `<button class="btn sec" type="button" data-uclave="${esc(u.uid)}">Restablecer contraseña</button>` : ""}</td></tr>`).join("")
-      : '<tr><td colspan="6" class="empty">Sin usuarios.</td></tr>';
+      : '<tr><td colspan="7" class="empty">Sin usuarios.</td></tr>';
   }
   const uMsg = (t, ok) => { const m = $("#u-msg"); m.className = "msg " + (ok ? "ok" : "err"); m.textContent = t; };
   $("#t-usuarios").addEventListener("change", async (e) => {

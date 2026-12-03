@@ -54,13 +54,28 @@
       #login .ver input{width:16px;height:16px;accent-color:var(--azul,#1d4f8c)}
       #login .err{color:var(--critico,#c0392b);font-size:13.5px;min-height:1em}
       #login .alt{background:none;border:0;color:var(--azul,#1d4f8c);text-decoration:underline;cursor:pointer;padding:0;font-size:13px;justify-self:start}
-      #login .nota{font-size:12px;color:var(--tenue,#5a6475);margin-top:10px}`;
+      #login .nota{font-size:12px;color:var(--tenue,#5a6475);margin-top:10px}
+      #login .registro{margin-top:16px;padding-top:14px;border-top:1px solid #dfe6f0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13.5px;color:var(--tenue,#5a6475)}
+      #login .btn-reg{background:#fff;border:1.5px solid var(--magenta,#b8175a);color:var(--magenta,#b8175a);border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+      #login .btn-reg:hover{background:#fdf0f5}
+      #login .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      @media (max-width:440px){#login .dos{grid-template-columns:1fr}}
+      #login fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}
+      #login legend{font-size:13.5px;font-weight:600;padding:0;margin-bottom:5px}
+      #login .niveles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      #login .niveles label{display:flex;gap:8px;align-items:center;font-weight:500;border:1.5px solid var(--campo-borde,#8ea7cb);background:var(--campo,#eef4fc);border-radius:8px;padding:9px 11px;cursor:pointer}
+      #login .niveles label:has(input:checked){border-color:var(--azul,#1d4f8c);background:#dde9f8;font-weight:600}
+      #login .niveles input{width:16px;height:16px;accent-color:var(--azul,#1d4f8c)}
+      #login .pasos{display:flex;gap:6px;margin:-4px 0 6px;font-size:12px;color:var(--tenue,#5a6475)}
+      #login .pasos span{flex:1;border-top:4px solid #dfe6f0;padding-top:5px}
+      #login .pasos span.on{border-color:var(--azul,#1d4f8c);color:var(--azul,#1d4f8c);font-weight:600}
+      #login input.codigo{font-size:24px;letter-spacing:8px;text-align:center;font-weight:700}`;
     document.head.appendChild(st);
   }
   function campoClave(id, etiqueta, auto) {
     return `<label for="${id}">${etiqueta}<input type="password" id="${id}" autocomplete="${auto}" required></label>`;
   }
-  async function pantallaIngreso({ ingresar, instalar, nota }) {
+  async function pantallaIngreso({ ingresar, instalar, nota, registro }) {
     await listo(); estilosLogin();
     const escudo = (document.querySelector(".top img") || {}).src || "assets/escudo.png";
     const div = document.createElement("div"); div.id = "login"; div.setAttribute("role", "dialog"); div.setAttribute("aria-modal", "true");
@@ -76,7 +91,9 @@
           <div class="err" id="lg-err" role="alert"></div>
           <button class="btn" type="submit" id="lg-btn">Ingresar</button>
           ${instalar ? '<button type="button" class="alt" id="lg-inst">Primera vez: crear la cuenta del Rector</button>' : ""}</form>
+          ${registro && ingresar ? '<div class="registro"><span>¿Aún no tiene cuenta?</span><button type="button" class="btn-reg" id="lg-reg">Registrarse</button></div>' : ""}
           ${nota ? `<div class="nota">${nota}</div>` : ""}</div>`;
+        if (registro && ingresar) div.querySelector("#lg-reg").addEventListener("click", () => vistaRegistro());
         div.querySelector("#lg-ver").addEventListener("change", (e) => (div.querySelector("#lg-p").type = e.target.checked ? "text" : "password"));
         if (instalar) div.querySelector("#lg-inst").addEventListener("click", vistaInstalar);
         div.querySelector("#lg-u").focus();
@@ -88,6 +105,71 @@
           btn.disabled = true; err.textContent = "";
           try { const s = await ingresar(u, p, r); div.remove(); resolver(s); }
           catch (e) { err.textContent = e.message || "No fue posible ingresar."; btn.disabled = false; }
+        });
+      };
+      const encabezado = (sub, tit) => `<div class="enc"><img src="${escudo}" alt="Escudo institucional"><div><div class="ie">${sub}</div><h1>${tit}</h1></div></div>`;
+      const pasos = (n) => `<div class="pasos" aria-hidden="true"><span class="${n >= 1 ? "on" : ""}">1. Datos</span><span class="${n >= 2 ? "on" : ""}">2. Verificar correo y crear contraseña</span></div>`;
+      const escH = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const DOMS = (registro && registro.dominios) || [];
+      const NIVS = (registro && registro.niveles) || ["Primaria", "Secundaria"];
+      const okDominio = (c) => !DOMS.length || DOMS.some((d) => { d = String(d).toLowerCase().replace(/^@/, ""); const dom = c.split("@")[1] || ""; return dom === d || dom.endsWith("." + d); });
+      const okNombre = (t) => /^[\p{L} .'-]{2,80}$/u.test(t);
+      let borrador = {};
+      const vistaRegistro = () => {
+        const d = borrador;
+        div.innerHTML = `<div class="caja">${encabezado("Escuela Normal Superior María Auxiliadora", "Crear una cuenta")}
+          <form id="rg-f" novalidate>${pasos(1)}<p>Registre sus datos. Le enviaremos un código a su correo institucional para verificarlo. La cuenta se crea con el rol <b>Docente</b>.</p>
+          <div class="dos"><label for="rg-n">Nombre(s)<input type="text" id="rg-n" autocomplete="given-name" required value="${escH(d.nombres)}"></label>
+          <label for="rg-a">Apellidos<input type="text" id="rg-a" autocomplete="family-name" required value="${escH(d.apellidos)}"></label></div>
+          <label for="rg-c">Correo institucional<input type="email" id="rg-c" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="${DOMS.length ? "nombre@" + escH(DOMS[0]) : "nombre@dominio.edu.co"}" value="${escH(d.correo)}"></label>
+          <fieldset><legend>Nivel en el que se desempeña</legend><div class="niveles">${NIVS.map((n, i) => `<label><input type="radio" name="rg-nivel" value="${escH(n)}" ${d.nivel === n ? "checked" : ""}> ${escH(n)}</label>`).join("")}</div></fieldset>
+          <div class="err" id="rg-err" role="alert"></div>
+          <button class="btn" type="submit" id="rg-btn">Enviar código de verificación</button>
+          <button type="button" class="alt" id="rg-volver">Ya tengo cuenta: ingresar</button></form></div>`;
+        div.querySelector("#rg-volver").addEventListener("click", vistaIngreso);
+        div.querySelector("#rg-n").focus();
+        div.querySelector("#rg-f").addEventListener("submit", async (ev) => {
+          ev.preventDefault(); const err = div.querySelector("#rg-err"); const btn = div.querySelector("#rg-btn");
+          const n = div.querySelector("#rg-n").value.replace(/\s+/g, " ").trim(), a = div.querySelector("#rg-a").value.replace(/\s+/g, " ").trim();
+          const c = div.querySelector("#rg-c").value.trim().toLowerCase(); const nv = (div.querySelector("input[name=rg-nivel]:checked") || {}).value || "";
+          const foco = (sel, t) => { err.textContent = t; div.querySelector(sel).focus(); };
+          if (!okNombre(n)) return foco("#rg-n", "Escriba su nombre o nombres (solo letras).");
+          if (!okNombre(a)) return foco("#rg-a", "Escriba sus apellidos (solo letras).");
+          if (!esCorreo(c)) return foco("#rg-c", "Escriba un correo electrónico válido.");
+          if (!okDominio(c)) return foco("#rg-c", "Use su correo institucional (@" + DOMS.join(" o @") + ").");
+          if (!nv) { err.textContent = "Elija si pertenece a primaria o a secundaria."; return; }
+          borrador = { nombres: n, apellidos: a, correo: c, nivel: nv };
+          btn.disabled = true; btn.textContent = "Enviando código…"; err.textContent = "";
+          try { const r = await registro.solicitar(borrador); vistaCodigo(r); }
+          catch (e) { err.textContent = e.message || "No fue posible registrar la cuenta."; btn.disabled = false; btn.textContent = "Enviar código de verificación"; }
+        });
+      };
+      const vistaCodigo = (r) => {
+        const d = borrador;
+        div.innerHTML = `<div class="caja">${encabezado("Crear una cuenta", "Verifique su correo")}
+          <form id="cg-f" novalidate>${pasos(2)}<p>${escH((r && r.mensaje) || "Enviamos un código a " + d.correo + ".")}</p>
+          ${r && r.codigoDemo ? `<div class="nota" style="margin:-6px 0 4px;color:var(--magenta,#b8175a)">Modo local (sin correo): el código es <b>${escH(r.codigoDemo)}</b>.</div>` : ""}
+          <label for="cg-c">Código de verificación (6 dígitos)<input type="text" id="cg-c" class="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+          ${campoClave("cg-p", "Cree su contraseña (mínimo 8 caracteres)", "new-password")}
+          ${campoClave("cg-p2", "Repita la contraseña", "new-password")}
+          <label class="ver"><input type="checkbox" id="cg-ver"> Mostrar contraseña</label>
+          <div class="err" id="cg-err" role="alert"></div>
+          <button class="btn" type="submit" id="cg-btn">Verificar, crear cuenta e ingresar</button>
+          <div style="display:flex;gap:16px;flex-wrap:wrap"><button type="button" class="alt" id="cg-otro">Corregir mis datos o pedir otro código</button><button type="button" class="alt" id="cg-volver">Volver a ingresar</button></div></form></div>`;
+        div.querySelector("#cg-ver").addEventListener("change", (e) => { const t = e.target.checked ? "text" : "password"; div.querySelector("#cg-p").type = t; div.querySelector("#cg-p2").type = t; });
+        div.querySelector("#cg-otro").addEventListener("click", vistaRegistro);
+        div.querySelector("#cg-volver").addEventListener("click", vistaIngreso);
+        const cod = div.querySelector("#cg-c"); cod.focus();
+        cod.addEventListener("input", () => { cod.value = cod.value.replace(/\D/g, "").slice(0, 6); });
+        div.querySelector("#cg-f").addEventListener("submit", async (ev) => {
+          ev.preventDefault(); const err = div.querySelector("#cg-err"); const btn = div.querySelector("#cg-btn");
+          const c = cod.value, p = div.querySelector("#cg-p").value, p2 = div.querySelector("#cg-p2").value;
+          if (!/^\d{6}$/.test(c)) { err.textContent = "Escriba el código de 6 dígitos que llegó a su correo."; cod.focus(); return; }
+          if (p.length < 8) { err.textContent = "La contraseña debe tener al menos 8 caracteres."; return; }
+          if (p !== p2) { err.textContent = "Las contraseñas no coinciden."; return; }
+          btn.disabled = true; err.textContent = "";
+          try { const s = await registro.confirmar({ correo: d.correo, codigo: c, clave: p }); borrador = {}; div.remove(); resolver(s); }
+          catch (e) { err.textContent = e.message || "No fue posible verificar el código."; btn.disabled = false; }
         });
       };
       const vistaInstalar = () => {
@@ -170,7 +252,7 @@
     const UKEY = KEY + ":usuarios", SKEY = KEY + ":sesion";
     const leerU = () => { try { return JSON.parse(localStorage.getItem(UKEY) || "{}"); } catch (_) { return {}; } };
     const guardarU = (u) => localStorage.setItem(UKEY, JSON.stringify(u));
-    const publico = (id, u) => ({ uid: id, usuario: u.usuario, nombre: u.nombre, cargo: u.cargo || "", rol: u.rol, activo: u.activo !== false, creado: u.creado, correo: esCorreo(u.usuario) ? u.usuario : "", debeCambiar: !!u.debeCambiar });
+    const publico = (id, u) => ({ uid: id, usuario: u.usuario, nombre: u.nombre, cargo: u.cargo || "", rol: u.rol, activo: u.activo !== false, creado: u.creado, correo: esCorreo(u.usuario) ? u.usuario : "", debeCambiar: !!u.debeCambiar, nombres: u.nombres || "", apellidos: u.apellidos || "", nivel: u.nivel || "", origen: u.origen || "Rectoría" });
     async function crearInterno({ usuario, nombre, cargo, rol, clave }) {
       const us = leerU();
       if (!okUsuario(usuario)) throw errorCon("invalid_argument", "Correo no válido: " + (usuario || "(vacío)") + ".");
@@ -178,7 +260,8 @@
       if (!ROLES.includes(rol)) throw errorCon("invalid_argument", "Rol no válido.");
       if (!clave || clave.length < 8) throw errorCon("invalid_argument", "La contraseña debe tener al menos 8 caracteres.");
       const sal = Math.random().toString(36).slice(2, 12); const id = "u-" + Math.random().toString(36).slice(2, 10);
-      us[id] = { usuario, nombre, cargo: cargo || "", rol, activo: true, sal, hash: await sha256(sal + clave), creado: new Date().toISOString(), debeCambiar: arguments[0].debeCambiar !== false };
+      const x = arguments[0];
+      us[id] = { usuario, nombre, cargo: cargo || "", rol, activo: true, sal, hash: await sha256(sal + clave), creado: new Date().toISOString(), debeCambiar: x.debeCambiar !== false, nombres: x.nombres || "", apellidos: x.apellidos || "", nivel: x.nivel || "", origen: x.origen || "Rectoría" };
       guardarU(us); return publico(id, us[id]);
     }
     function sesionDe(id) {
@@ -227,6 +310,22 @@
           sessionStorage.setItem(SKEY, par[0]); return sesionDe(par[0]);
         } : null,
         instalar: hay ? null : async ({ nombre, usuario, clave }) => { const u = await crearInterno({ usuario, nombre, cargo: "Rector(a)", rol: "Rector", clave, debeCambiar: false }); sessionStorage.setItem(SKEY, u.uid); return sesionDe(u.uid); },
+        registro: hay ? (() => {
+          const pend = {};
+          return {
+            dominios: CFG.dominiosInstitucionales || [], niveles: ["Primaria", "Secundaria"],
+            async solicitar(d) {
+              if (Object.values(leerU()).some((x) => x.usuario === d.correo)) throw errorCon("invalid_argument", "Ya existe una cuenta con ese correo.");
+              const codigo = String(Math.floor(100000 + Math.random() * 900000)); pend[d.correo] = { d, codigo };
+              return { mensaje: "En el modo local no se envían correos.", codigoDemo: codigo };
+            },
+            async confirmar({ correo, codigo, clave }) {
+              const r = pend[correo]; if (!r || r.codigo !== codigo) throw errorCon("invalid_argument", "El código no es correcto.");
+              const u = await crearInterno({ usuario: correo, nombre: r.d.nombres + " " + r.d.apellidos, nombres: r.d.nombres, apellidos: r.d.apellidos, nivel: r.d.nivel, cargo: "Docente de " + r.d.nivel.toLowerCase(), rol: "Docente", clave, debeCambiar: false, origen: "Registro" });
+              delete pend[correo]; sessionStorage.setItem(SKEY, u.uid); return sesionDe(u.uid);
+            },
+          };
+        })() : null,
       });
     }
     return { iniciarSesion, db };
@@ -442,14 +541,19 @@
     }
     async function iniciarSesion() {
       if (TOKEN) { try { return sesionDe((await api("perfil")).perfil); } catch (e) { TOKEN = null; sessionStorage.removeItem(TKEY); } }
-      let instalado = true;
-      try { instalado = (await api("estado")).instalado; }
+      let instalado = true, est = {};
+      try { est = await api("estado"); instalado = est.instalado; }
       catch (e) { const el = document.getElementById("estadoDb"); if (el) { el.className = "banner warn"; el.style.display = ""; el.textContent = e.message; } }
       const entrar = (r) => { TOKEN = r.token; sessionStorage.setItem(TKEY, TOKEN); return sesionDe(r.perfil); };
       return pantallaIngreso({
         nota: "Los datos se guardan en la hoja de cálculo institucional de Google.",
         ingresar: instalado ? async (usuario, clave, rol) => entrar(await api("ingresar", { usuario, clave, rol })) : null,
         instalar: instalado ? null : async ({ nombre, usuario, clave }) => entrar(await api("instalar", { nombre, usuario, clave })),
+        registro: instalado && est.registro ? {
+          dominios: est.dominios || [], niveles: est.niveles || ["Primaria", "Secundaria"],
+          solicitar: (d) => api("registro_solicitar", d),
+          confirmar: async (d) => entrar(await api("registro_confirmar", d)),
+        } : null,
       });
     }
     return { db, iniciarSesion };

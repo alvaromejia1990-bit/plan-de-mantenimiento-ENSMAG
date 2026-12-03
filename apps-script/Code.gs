@@ -21,8 +21,16 @@ const ROLES = ["Rector", "PM_PCO", "Docente"];
 const NOMBRE_ROL = { Rector: "Rector (administrador)", PM_PCO: "PM_PCO (comité)", Docente: "Docente" };
 const DURACION_SESION = 6 * 60 * 60; // segundos (máximo que permite CacheService)
 const HOJA_USUARIOS = "usuarios";
-const CAB_USUARIOS = ["uid", "usuario", "nombre", "cargo", "rol", "activo", "sal", "hash", "creado", "correo", "debeCambiar"];
+const CAB_USUARIOS = ["uid", "usuario", "nombre", "cargo", "rol", "activo", "sal", "hash", "creado", "correo", "debeCambiar", "nombres", "apellidos", "nivel", "origen"];
 const CARPETA_FOTOS = "Portal Mantenimiento ENSMA - Fotos";
+
+// Registro de cuentas desde la pantalla de inicio
+// Escriba aquí el dominio (o dominios) del correo institucional, sin "@". Ejemplo: ["ensmagirardot.edu.co"].
+// Si la lista queda vacía se acepta cualquier correo, pero igual se verifica con un código enviado a ese correo
+// antes de crear la cuenta (rol Docente).
+const DOMINIOS_INSTITUCIONALES = [];
+const NIVELES = ["Primaria", "Secundaria"];
+const MINUTOS_CODIGO = 15;
 
 // ---------------------------------------------------------------------------
 // Entrada HTTP
@@ -46,7 +54,9 @@ function fallo_(codigo, mensaje) { const e = new Error(mensaje); e.codigo = codi
 
 function despachar_(p) {
   switch (p.accion) {
-    case "estado": return { instalado: hayUsuarios_() };
+    case "estado": return { instalado: hayUsuarios_(), registro: true, dominios: DOMINIOS_INSTITUCIONALES, niveles: NIVELES };
+    case "registro_solicitar": return registroSolicitar_(p);
+    case "registro_confirmar": return registroConfirmar_(p);
     case "instalar": return instalar_(p);
     case "ingresar": return ingresar_(p);
   }
@@ -91,11 +101,12 @@ function leerUsuarios_() {
   return h.getRange(2, 1, n - 1, CAB_USUARIOS.length).getValues().map(function (f) {
     const u = {}; CAB_USUARIOS.forEach(function (k, i) { u[k] = f[i]; });
     u.activo = u.activo === true || u.activo === "TRUE" || u.activo === "Sí"; u.usuario = String(u.usuario);
-    u.debeCambiar = u.debeCambiar === true || u.debeCambiar === "TRUE"; u.correo = String(u.correo || (u.usuario.indexOf("@") > 0 ? u.usuario : "")); return u;
+    u.debeCambiar = u.debeCambiar === true || u.debeCambiar === "TRUE"; u.correo = String(u.correo || (u.usuario.indexOf("@") > 0 ? u.usuario : ""));
+    u.nivel = String(u.nivel || ""); u.origen = String(u.origen || "Rectoría"); return u;
   });
 }
 function hayUsuarios_() { return leerUsuarios_().length > 0; }
-function perfilPublico_(u) { return { uid: u.uid, usuario: u.usuario, nombre: u.nombre, cargo: u.cargo, rol: u.rol, activo: u.activo, creado: u.creado, correo: u.correo, debeCambiar: u.debeCambiar }; }
+function perfilPublico_(u) { return { uid: u.uid, usuario: u.usuario, nombre: u.nombre, cargo: u.cargo, rol: u.rol, activo: u.activo, creado: u.creado, correo: u.correo, debeCambiar: u.debeCambiar, nombres: u.nombres || "", apellidos: u.apellidos || "", nivel: u.nivel || "", origen: u.origen || "Rectoría" }; }
 function hash_(texto) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8)
     .map(function (b) { return ((b + 256) % 256).toString(16).padStart(2, "0"); }).join("");
@@ -117,7 +128,8 @@ function crearUsuario_(d) {
     if (leerUsuarios_().some(function (u) { return u.usuario === usuario; })) throw fallo_("datos", "Ese usuario ya existe.");
     const sal = Utilities.getUuid().slice(0, 12);
     const u = { uid: "u-" + Utilities.getUuid().slice(0, 8), usuario: usuario, nombre: d.nombre, cargo: d.cargo || "", rol: d.rol, activo: true, sal: sal, hash: hash_(sal + d.clave), creado: new Date().toISOString(),
-      correo: usuario.indexOf("@") > 0 ? usuario : (d.correo || ""), debeCambiar: d.debeCambiar !== false };
+      correo: usuario.indexOf("@") > 0 ? usuario : (d.correo || ""), debeCambiar: d.debeCambiar !== false,
+      nombres: d.nombres || "", apellidos: d.apellidos || "", nivel: d.nivel || "", origen: d.origen || "Rectoría" };
     hojaUsuarios_().appendRow(CAB_USUARIOS.map(function (k) { return u[k]; }));
     return u;
   } finally { lock.releaseLock(); }
@@ -159,25 +171,69 @@ function actualizarUsuario_(yo, uid, c) {
   if (c.rol && ROLES.indexOf(c.rol) < 0) throw fallo_("datos", "Rol no válido.");
   const fila = filaUsuario_(uid); if (fila < 0) throw fallo_("datos", "El usuario no existe.");
   const h = hojaUsuarios_();
-  ["nombre", "cargo", "rol", "activo", "debeCambiar"].forEach(function (k) { if (k in c) h.getRange(fila, CAB_USUARIOS.indexOf(k) + 1).setValue(c[k]); });
-  return {};
-}
-function restablecerClave_(uid, clave) {
-  validarClave_(clave);
-  const fila = filaUsuario_(uid); if (fila < 0) throw fallo_("datos", "El usuario no existe.");
-  const h = hojaUsuarios_(); const sal = h.getRange(fila, CAB_USUARIOS.indexOf("sal") + 1).getValue();
-  h.getRange(fila, CAB_USUARIOS.indexOf("hash") + 1).setValue(hash_(sal + clave));
-  h.getRange(fila, CAB_USUARIOS.indexOf("debeCambiar") + 1).setValue(true);
-  return {};
-}
-function cambiarClave_(yo, p) {
-  if (hash_(yo.sal + p.actual) !== yo.hash) throw fallo_("datos", "La contraseña actual no es correcta.");
-  if (p.actual === p.nueva) throw fallo_("datos", "La nueva contraseña debe ser distinta de la actual.");
-  restablecerClave_(yo.uid, p.nueva);
-  hojaUsuarios_().getRange(filaUsuario_(yo.uid), CAB_USUARIOS.indexOf("debeCambiar") + 1).setValue(false);
+  ["nombre", "cargo", "rol", "activo", "debeCambiar", "nivel"].forEach(function (k) { if (k in c) h.getRange(fila, CAB_USUARIOS.indexOf(k) + 1).setValue(c[k]); });
   return {};
 }
 
+// ---------------------------------------------------------------------------
+// Registro desde la pantalla de inicio y validación por rectoría
+//   1. registro_solicitar: nombres, apellidos, correo institucional y nivel → se envía un código al correo.
+//   2. registro_confirmar: código + contraseña → la cuenta se crea activa con rol Docente e ingresa de una vez.
+//   No requiere validación del Rector ni del comité. El Rector puede cambiar el rol o desactivarla en Usuarios y roles.
+// ---------------------------------------------------------------------------
+function limpiarTexto_(t, max) { return String(t || "").replace(/\s+/g, " ").trim().slice(0, max || 80); }
+function dominioPermitido_(correo) {
+  if (!DOMINIOS_INSTITUCIONALES.length) return true;
+  const dom = correo.split("@")[1] || "";
+  return DOMINIOS_INSTITUCIONALES.some(function (d) { d = String(d).toLowerCase().replace(/^@/, ""); return dom === d || dom.slice(-(d.length + 1)) === "." + d; });
+}
+function datosRegistro_(p) {
+  const d = {
+    nombres: limpiarTexto_(p.nombres), apellidos: limpiarTexto_(p.apellidos),
+    correo: String(p.correo || "").trim().toLowerCase(), nivel: String(p.nivel || "")
+  };
+  if (!d.nombres || !/^[\p{L} .'-]{2,80}$/u.test(d.nombres)) throw fallo_("datos", "Escriba su nombre o nombres (solo letras).");
+  if (!d.apellidos || !/^[\p{L} .'-]{2,80}$/u.test(d.apellidos)) throw fallo_("datos", "Escriba sus apellidos (solo letras).");
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(d.correo)) throw fallo_("datos", "Escriba un correo electrónico válido.");
+  if (!dominioPermitido_(d.correo)) throw fallo_("datos", "Use su correo institucional (@" + DOMINIOS_INSTITUCIONALES.join(" o @") + ").");
+  if (NIVELES.indexOf(d.nivel) < 0) throw fallo_("datos", "Elija si pertenece a primaria o a secundaria.");
+  return d;
+}
+function registroSolicitar_(p) {
+  if (!hayUsuarios_()) throw fallo_("datos", "El portal aún no tiene cuenta de Rector. El registro se habilita cuando rectoría configure el portal.");
+  const d = datosRegistro_(p);
+  const existente = leerUsuarios_().filter(function (u) { return u.usuario === d.correo; })[0];
+  if (existente) {
+    throw fallo_("datos", "Ya existe una cuenta con ese correo. Ingrese con su contraseña o pida a rectoría que la restablezca.");
+  }
+  const cache = CacheService.getScriptCache();
+  if (cache.get("rl_" + d.correo)) throw fallo_("datos", "Ya enviamos un código a ese correo. Espere un minuto antes de pedir otro.");
+  const codigo = String(Math.floor(100000 + Math.random() * 900000));
+  cache.put("rg_" + d.correo, JSON.stringify({ d: d, h: hash_(d.correo + codigo), n: 0 }), MINUTOS_CODIGO * 60);
+  cache.put("rl_" + d.correo, "1", 60);
+  enviarCodigo_(d, codigo);
+  return { mensaje: "Enviamos un código de 6 dígitos a " + d.correo + ". Revise también la carpeta de spam.", minutos: MINUTOS_CODIGO };
+}
+function registroConfirmar_(p) {
+  const correo = String(p.correo || "").trim().toLowerCase();
+  const cache = CacheService.getScriptCache(); const raw = cache.get("rg_" + correo);
+  if (!raw) throw fallo_("datos", "El código venció o no existe. Vuelva a registrarse para recibir uno nuevo.");
+  const r = JSON.parse(raw);
+  if (hash_(correo + String(p.codigo || "").trim()) !== r.h) {
+    r.n++;
+    if (r.n >= 5) { cache.remove("rg_" + correo); throw fallo_("datos", "Demasiados intentos con un código incorrecto. Vuelva a registrarse."); }
+    cache.put("rg_" + correo, JSON.stringify(r), MINUTOS_CODIGO * 60);
+    throw fallo_("datos", "El código no es correcto. Le quedan " + (5 - r.n) + " intentos.");
+  }
+  validarClave_(p.clave);
+  const d = r.d;
+  // El correo quedó verificado con el código: la cuenta se crea activa y siempre con rol Docente.
+  const u = crearUsuario_({ usuario: correo, nombre: d.nombres + " " + d.apellidos, nombres: d.nombres, apellidos: d.apellidos, nivel: d.nivel,
+    cargo: "Docente de " + d.nivel.toLowerCase(), rol: "Docente", clave: p.clave, debeCambiar: false, origen: "Registro" });
+  cache.remove("rg_" + correo);
+  try { enviarRegistroExitoso_(u); } catch (e) { /* la cuenta ya quedó creada */ }
+  return nuevaSesion_(u);
+}
 // ---------------------------------------------------------------------------
 // Permisos por rol
 // ---------------------------------------------------------------------------
@@ -375,6 +431,20 @@ function notificarVerificacion_(s, yo) {
     plantilla_("Solicitud de mantenimiento verificada", "Señor(a) Rector(a):", cuerpo, ["Revisar en Orden de trabajo", URL_PORTAL + "#orden-trabajo"]),
     Object.keys(inline).length ? { inlineImages: inline } : {});
   return "Rectoría fue notificada por correo (" + rectores.map(function (u) { return u.correo; }).join(", ") + ").";
+}
+
+function enviarCodigo_(d, codigo) {
+  const cuerpo = '<p style="font-size:14.5px;line-height:1.6;margin:0 0 12px">Recibimos una solicitud para crear una cuenta en el <b>Portal de Mantenimiento</b> con este correo institucional. Para confirmar que el correo es suyo, escriba este código en el portal:</p>'
+    + '<p style="text-align:center;margin:22px 0"><span style="display:inline-block;font-size:30px;letter-spacing:8px;font-weight:bold;color:#1d4f8c;background:#eef4fc;border:1.5px solid #b9c9e0;border-radius:10px;padding:12px 22px">' + codigo + '</span></p>'
+    + tablaDatos_([["Nombres", d.nombres], ["Apellidos", d.apellidos], ["Correo institucional", d.correo], ["Nivel", d.nivel]])
+    + '<p style="font-size:13px;line-height:1.55;color:#5a6475;margin:0">El código vence en ' + MINUTOS_CODIGO + ' minutos. Al confirmarlo, su cuenta quedará activa con el rol Docente. Si usted no hizo esta solicitud, ignore este mensaje.</p>';
+  enviar_(d.correo, "Código de verificación: " + codigo + " · Portal de Mantenimiento ENSMA", plantilla_("Verificación de su correo", "Hola, " + esc_(d.nombres) + ":", cuerpo));
+}
+function enviarRegistroExitoso_(u) {
+  const cuerpo = '<p style="font-size:14.5px;line-height:1.6;margin:0 0 12px">Reciba un saludo cordial. Su cuenta en el <b>Portal de Mantenimiento</b> de nuestra Escuela Normal quedó creada y activa. Desde ahora puede reportar daños y proponer mejoras para los espacios donde aprenden nuestros estudiantes.</p>'
+    + tablaDatos_([["Usuario (correo)", u.usuario], ["Rol", NOMBRE_ROL[u.rol] || u.rol], ["Nivel", u.nivel]])
+    + '<p style="font-size:13px;line-height:1.55;color:#5a6475;margin:0">Para ingresar use su correo institucional, la contraseña que creó y el rol Docente. Si olvida la contraseña, pida a rectoría que la restablezca.</p>';
+  enviar_(u.correo, "Su cuenta del Portal de Mantenimiento ENSMA está activa", plantilla_("Cuenta creada", "Hola, " + esc_(u.nombres || u.nombre) + ":", cuerpo, ["Ingresar al portal", URL_PORTAL]));
 }
 
 /** Prueba de correo: ejecútela desde el editor para autorizar el envío y ver el diseño en su bandeja. */
