@@ -29,7 +29,7 @@ const CARPETA_FOTOS = "Portal Mantenimiento ENSMA - Fotos";
 // Si la lista queda vacía se acepta cualquier correo, pero igual se verifica con un código enviado a ese correo
 // antes de crear la cuenta (rol Docente).
 const DOMINIOS_INSTITUCIONALES = [];
-const NIVELES = ["Primaria", "Secundaria"];
+const NIVELES = ["Primaria", "Secundaria", "Formación complementaria"];
 const MINUTOS_CODIGO = 15;
 
 // ---------------------------------------------------------------------------
@@ -124,6 +124,7 @@ function crearUsuario_(d) {
   validarUsuario_(usuario); validarClave_(d.clave);
   if (ROLES.indexOf(d.rol) < 0) throw fallo_("datos", "Rol no válido.");
   if (!d.nombre) throw fallo_("datos", "Falta el nombre.");
+  if (d.nivel && NIVELES.indexOf(d.nivel) < 0) throw fallo_("datos", "Nivel no válido: " + d.nivel + ".");
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (leerUsuarios_().some(function (u) { return u.usuario === usuario; })) throw fallo_("datos", "Ese usuario ya existe.");
@@ -172,6 +173,7 @@ function actualizarUsuario_(yo, uid, c) {
   if (c.rol && ROLES.indexOf(c.rol) < 0) throw fallo_("datos", "Rol no válido.");
   const fila = filaUsuario_(uid); if (fila < 0) throw fallo_("datos", "El usuario no existe.");
   const h = hojaUsuarios_();
+  if (c.nivel && NIVELES.indexOf(c.nivel) < 0) throw fallo_("datos", "Nivel no válido.");
   ["nombre", "cargo", "rol", "activo", "debeCambiar", "nivel"].forEach(function (k) { if (k in c) h.getRange(fila, CAB_USUARIOS.indexOf(k) + 1).setValue(c[k]); });
   return {};
 }
@@ -197,7 +199,7 @@ function datosRegistro_(p) {
   if (!d.apellidos || !/^[\p{L} .'-]{2,80}$/u.test(d.apellidos)) throw fallo_("datos", "Escriba sus apellidos (solo letras).");
   if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(d.correo)) throw fallo_("datos", "Escriba un correo electrónico válido.");
   if (!dominioPermitido_(d.correo)) throw fallo_("datos", "Use su correo institucional (@" + DOMINIOS_INSTITUCIONALES.join(" o @") + ").");
-  if (NIVELES.indexOf(d.nivel) < 0) throw fallo_("datos", "Elija si pertenece a primaria o a secundaria.");
+  if (NIVELES.indexOf(d.nivel) < 0) throw fallo_("datos", "Elija su nivel: primaria, secundaria o formación complementaria.");
   return d;
 }
 function registroSolicitar_(p) {

@@ -13,6 +13,7 @@
   const DOMINIO_USUARIOS = "usuarios.ensma-portal.app"; // los usuarios se guardan como usuario@este-dominio
   const ROLES = ["Rector", "PM_PCO", "Docente"];
   const NOMBRE_ROL = { Rector: "Rector (administrador)", PM_PCO: "PM_PCO (comité)", Docente: "Docente" };
+  const NIVELES = ["Primaria", "Secundaria", "Formación complementaria"];
   const errorRol = (rol) => errorCon("invalid_argument", `Su cuenta no tiene el rol ${NOMBRE_ROL[rol] || rol}. Elija el rol que le asignó rectoría.`);
   const esCorreo = (u) => /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(u || "");
   const okUsuario = (u) => esCorreo(u) || /^[a-z0-9._-]{3,40}$/.test(u || "");
@@ -60,12 +61,13 @@
       #login .btn-reg:hover{background:#fdf0f5}
       #login .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
       @media (max-width:440px){#login .dos{grid-template-columns:1fr}}
-      #login fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}
+      #login fieldset{border:0;padding:0;margin:0;display:grid;gap:6px;background:none;box-shadow:none}
       #login legend{font-size:13.5px;font-weight:600;padding:0;margin-bottom:5px}
       #login .niveles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
       #login .niveles label{display:flex;gap:8px;align-items:center;font-weight:500;border:1.5px solid var(--campo-borde,#8ea7cb);background:var(--campo,#eef4fc);border-radius:8px;padding:9px 11px;cursor:pointer}
       #login .niveles label:has(input:checked){border-color:var(--azul,#1d4f8c);background:#dde9f8;font-weight:600}
-      #login .niveles input{width:16px;height:16px;accent-color:var(--azul,#1d4f8c)}
+      #login .niveles input{width:16px;height:16px;accent-color:var(--azul,#1d4f8c);flex:none}
+      #login .niveles label:last-child:nth-child(odd){grid-column:1/-1}
       #login .pasos{display:flex;gap:6px;margin:-4px 0 6px;font-size:12px;color:var(--tenue,#5a6475)}
       #login .pasos span{flex:1;border-top:4px solid #dfe6f0;padding-top:5px}
       #login .pasos span.on{border-color:var(--azul,#1d4f8c);color:var(--azul,#1d4f8c);font-weight:600}
@@ -111,7 +113,7 @@
       const pasos = (n) => `<div class="pasos" aria-hidden="true"><span class="${n >= 1 ? "on" : ""}">1. Datos</span><span class="${n >= 2 ? "on" : ""}">2. Verificar correo y crear contraseña</span></div>`;
       const escH = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       const DOMS = (registro && registro.dominios) || [];
-      const NIVS = (registro && registro.niveles) || ["Primaria", "Secundaria"];
+      const NIVS = (registro && registro.niveles) || NIVELES;
       const okDominio = (c) => !DOMS.length || DOMS.some((d) => { d = String(d).toLowerCase().replace(/^@/, ""); const dom = c.split("@")[1] || ""; return dom === d || dom.endsWith("." + d); });
       const okNombre = (t) => /^[\p{L} .'-]{2,80}$/u.test(t);
       let borrador = {};
@@ -137,7 +139,7 @@
           if (!okNombre(a)) return foco("#rg-a", "Escriba sus apellidos (solo letras).");
           if (!esCorreo(c)) return foco("#rg-c", "Escriba un correo electrónico válido.");
           if (!okDominio(c)) return foco("#rg-c", "Use su correo institucional (@" + DOMS.join(" o @") + ").");
-          if (!nv) { err.textContent = "Elija si pertenece a primaria o a secundaria."; return; }
+          if (!nv) { err.textContent = "Elija su nivel: primaria, secundaria o formación complementaria."; return; }
           borrador = { nombres: n, apellidos: a, correo: c, nivel: nv };
           btn.disabled = true; btn.textContent = "Enviando código…"; err.textContent = "";
           try { const r = await registro.solicitar(borrador); vistaCodigo(r); }
@@ -318,7 +320,7 @@
         registro: hay ? (() => {
           const pend = {};
           return {
-            dominios: CFG.dominiosInstitucionales || [], niveles: ["Primaria", "Secundaria"],
+            dominios: CFG.dominiosInstitucionales || [], niveles: NIVELES,
             async solicitar(d) {
               if (Object.values(leerU()).some((x) => x.usuario === d.correo)) throw errorCon("invalid_argument", "Ya existe una cuenta con ese correo.");
               const codigo = String(Math.floor(100000 + Math.random() * 900000)); pend[d.correo] = { d, codigo };
@@ -406,7 +408,7 @@
             try { nuevo = await sec.auth().createUserWithEmailAndPassword(correoDe(usuario), clave); }
             catch (e) { throw errorCon("invalid_argument", mensajeAuth(e)); }
             const uid = nuevo.user.uid; await sec.auth().signOut();
-            try { await fs.collection("usuarios").doc(uid).set({ usuario, nombre, cargo: cargo || "", rol, activo: true, creado: new Date().toISOString(), creadoPor: user.uid }); }
+            try { await fs.collection("usuarios").doc(uid).set({ usuario, nombre, cargo: cargo || "", rol, nivel: arguments[0].nivel || "", activo: true, creado: new Date().toISOString(), creadoPor: user.uid }); }
             catch (e) { throw mapaError(e); }
             return { usuario: { uid, usuario, nombre, cargo, rol, activo: true }, correo: "" };
           },
@@ -557,7 +559,7 @@
         ingresar: instalado ? async (usuario, clave, rol) => entrar(await api("ingresar", { usuario, clave, rol })) : null,
         instalar: instalado ? null : async ({ nombre, usuario, clave }) => entrar(await api("instalar", { nombre, usuario, clave })),
         registro: instalado && est.registro ? {
-          dominios: est.dominios || [], niveles: est.niveles || ["Primaria", "Secundaria"],
+          dominios: est.dominios || [], niveles: est.niveles || NIVELES,
           solicitar: (d) => api("registro_solicitar", d),
           confirmar: async (d) => entrar(await api("registro_confirmar", d)),
         } : null,

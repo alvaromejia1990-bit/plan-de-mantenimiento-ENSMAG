@@ -634,6 +634,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
           <label><span class="req">Correo electrónico institucional</span><span class="hint">Será su usuario de acceso.</span><input type="email" id="u-usuario" required autocapitalize="none" spellcheck="false" placeholder="nombre@dominio.edu.co"></label>
           <label><span>Cargo</span><input type="text" id="u-cargo" placeholder="Ej.: Docente de matemáticas"></label>
           <label><span class="req">Rol</span><select id="u-rol" required><option value="">Seleccione…</option><option value="Docente">Docente</option><option value="PM_PCO">PM_PCO (comité)</option><option value="Rector">Rector (administrador)</option></select></label>
+          <label><span>Nivel</span><span class="hint">Opcional para directivos y comité.</span><select id="u-nivel"><option value="">Sin nivel</option><option value="Primaria">Primaria</option><option value="Secundaria">Secundaria</option><option value="Formación complementaria">Formación complementaria</option></select></label>
         </div>
         <div class="actions"><button class="btn" type="submit">Crear usuario</button><button class="btn sec" type="reset">Limpiar</button><span class="msg" role="status"></span></div>
       </form>
@@ -1602,7 +1603,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: var(
     let clave; try { clave = claveGenerica(); } catch (e) { aviso(f, e.message, false); return; }
     const btn = $("button[type=submit]", f); btn.disabled = true; aviso(f, "Creando usuario…", true);
     try {
-      const r = await SES.usuarios.crear({ usuario: correo, nombre: $("#u-nombre").value.trim(), cargo: $("#u-cargo").value.trim(), rol: $("#u-rol").value, clave }, $("#u-notif").checked);
+      const r = await SES.usuarios.crear({ usuario: correo, nombre: $("#u-nombre").value.trim(), cargo: $("#u-cargo").value.trim(), rol: $("#u-rol").value, nivel: $("#u-nivel").value, clave }, $("#u-notif").checked);
       f.reset(); aviso(f, `Usuario ${correo} creado con rol ${NOMBRE_ROL[r.usuario.rol]}.` + resultadoCorreo(r), true); cargarUsuarios();
     } catch (e) { aviso(f, e.message || "No se pudo crear el usuario.", false); } finally { btn.disabled = false; }
   });

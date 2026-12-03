@@ -86,7 +86,7 @@ Si se cambia `Code.gs` o `appsscript.json`: pegue el código nuevo, guarde, ejec
 
 ## Registro de cuentas desde la pantalla de inicio
 
-En la pantalla de ingreso aparece el botón **Registrarse**. La persona escribe **nombre(s), apellidos, correo institucional** y elige **Primaria** o **Secundaria**. El portal:
+En la pantalla de ingreso aparece el botón **Registrarse**. La persona escribe **nombre(s), apellidos, correo institucional** y elige su nivel: **Primaria**, **Secundaria** o **Formación complementaria**. El portal:
 
 1. Revisa los datos y, si está configurado, que el correo sea del dominio institucional.
 2. Envía un **código de 6 dígitos** a ese correo. Con el código la persona demuestra que la cuenta institucional existe y es suya, y crea su contraseña.
